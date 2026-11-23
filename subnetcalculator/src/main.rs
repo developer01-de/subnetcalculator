@@ -37,37 +37,41 @@ fn find_ip_data(ip: &Ipv4Addr, prefix: &u32) {
     //Subnetmask as IP
     let subnetmask: Ipv4Addr = Ipv4Addr::from(mask_in_bit);
     
-    let broadcast: Ipv4Addr = find_broadcast(&ip, &mask_in_bit);
-    let netid: Ipv4Addr = find_netid(&ip, &mask_in_bit);
+    let broadcast: Ipv4Addr = find_broadcast(*ip, &mask_in_bit);
+    let netid: Ipv4Addr = find_netid(*ip, &mask_in_bit);
 
-    let mut table: Table = Table::new();
-    table.set_header(vec!["Data", "Values"]);
-    table.add_row_if(ip.is_private(), vec!["Private Address", &ip.is_private().to_string()]);
-    table.add_row_if(ip.is_multicast(), vec!["Multicast Address", &ip.is_multicast().to_string()]);
-    table.add_row_if(ip.is_link_local(), vec!["Link-Local Address", &ip.is_link_local().to_string()]);
-    table.add_row_if(ip.is_loopback(), vec!["Loop-Back Address", &ip.is_loopback().to_string()]);
-    table.add_row(vec!["NetID", &netid.to_string()]);
-    table.add_row(vec!["Broadcast", &broadcast.to_string()]);
-
-    println!("The subnetmask is: {subnetmask}");
-    println!("The Broadcast is: {broadcast} and the NetID is: {netid}");
+    draw_table(ip, &netid, &broadcast, &subnetmask);
 }
 
-fn find_broadcast(ip: &Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
+fn find_broadcast(ip: Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
     //Calculate the broadcast
     //Broadcast-IP in bit
-    let broadcast_in_bit = u32::from(*ip) | !subnet_bit;
+    let broadcast_in_bit = u32::from(ip) | !subnet_bit;
 
     //Broadcast as IP
     let broadcast_ip: Ipv4Addr = Ipv4Addr::from(broadcast_in_bit);
     broadcast_ip 
 }
 
-fn find_netid(ip: &Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
+fn find_netid(ip: Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
     //NetID-IP in Bit
-    let netid: u32 = u32::from(*ip) & subnet_bit;
+    let netid: u32 = u32::from(ip) & subnet_bit;
 
     //NetID-IP as IP
     let netid_ip: Ipv4Addr = Ipv4Addr::from(netid);
     netid_ip
+}
+
+fn draw_table(ip: &Ipv4Addr, netid: &Ipv4Addr, broadcast: &Ipv4Addr, subnetmask: &Ipv4Addr) {
+    let mut table: Table = Table::new();
+    table.set_header(vec!["Data", "Values"]);
+    table.add_row_if(|_, _| ip.is_private(), vec!["Private Address", &ip.is_private().to_string()]);
+    table.add_row_if(|_, _| ip.is_multicast(), vec!["Multicast Address", &ip.is_multicast().to_string()]);
+    table.add_row_if(|_, _| ip.is_link_local(), vec!["Link-Local Address", &ip.is_link_local().to_string()]);
+    table.add_row_if(|_, _| ip.is_loopback(), vec!["Loop-Back Address", &ip.is_loopback().to_string()]);
+    table.add_row(vec!["NetID", &netid.to_string()]);
+    table.add_row(vec!["Broadcast", &broadcast.to_string()]);
+    table.add_row(vec!["Subnetmask", &subnetmask.to_string()]);
+
+    println!("{}", table);
 }
