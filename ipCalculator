@@ -1,0 +1,19 @@
+Rust-Projekt Anforderungen
+
+Allgemein:
+		Terminalcommand
+
+		Es soll eigenständig nachfragen
+
+		Man soll eine IP-Adresse geben, und der berechnet aufgrund der Subnetzmaske, die
+		Ranges
+
+		Beispiel:
+			ip-calculator 192.168.0.0 /25
+
+		Output:
+			192.168.0.0-192.168.0.127
+			192.168.0.128-192.168.0.255
+			Broadcast: 127, 255
+			NetID: 0, 128
+
