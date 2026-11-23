@@ -5,7 +5,7 @@ use comfy_table::Table;
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
-    ///IP Adress of subnet
+    ///IP address of subnet
     #[arg(short, long)]
     ip: Ipv4Addr,
 
@@ -15,35 +15,40 @@ struct Args {
     prefix: u32,
 }
 
-
 fn main() {
     let args = Args::parse();
-    find_ip_data(&args.ip, &args.prefix);
+    find_ip_data(args.ip, args.prefix);
 }
 
-fn find_ip_data(ip: &Ipv4Addr, prefix: &u32) {
-
-    //Constant Values for the basic numbers
-    let max_prefix: u32 = 32;
-    let custom_hostbits: u32 = max_prefix - prefix;
+fn find_ip_data(ip: Ipv4Addr, prefix: u32) {
 
     //Subnetmask in bit
-    let mask_in_bit: u32 = if custom_hostbits == 32 {
-        0
-    } else {
-        u32::MAX << custom_hostbits
-    };
+    let mask_in_bit: u32 = mask_in_bit(prefix);
 
     //Subnetmask as IP
     let subnetmask: Ipv4Addr = Ipv4Addr::from(mask_in_bit);
     
-    let broadcast: Ipv4Addr = find_broadcast(*ip, &mask_in_bit);
-    let netid: Ipv4Addr = find_netid(*ip, &mask_in_bit);
+    let broadcast: Ipv4Addr = find_broadcast(ip, mask_in_bit);
+    let netid: Ipv4Addr = find_netid(ip, mask_in_bit);
 
-    draw_table(ip, &netid, &broadcast, &subnetmask);
+    draw_table(ip, netid, broadcast, subnetmask);
 }
 
-fn find_broadcast(ip: Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
+fn mask_in_bit(prefix: u32) -> u32 {
+    //Constant Values for the basic numbers
+    const MAX_PREFIX: u32 = 32;
+    let custom_hostbits: u32 = MAX_PREFIX - prefix;
+        
+    //Subnetmask in bit
+    let mask_in_bit: u32 = if custom_hostbits == MAX_PREFIX { 
+        0
+    } else {
+        u32::MAX << custom_hostbits
+    };
+    mask_in_bit
+}
+
+fn find_broadcast(ip: Ipv4Addr, subnet_bit: u32) -> Ipv4Addr {
     //Calculate the broadcast
     //Broadcast-IP in bit
     let broadcast_in_bit = u32::from(ip) | !subnet_bit;
@@ -53,7 +58,7 @@ fn find_broadcast(ip: Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
     broadcast_ip 
 }
 
-fn find_netid(ip: Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
+fn find_netid(ip: Ipv4Addr, subnet_bit: u32) -> Ipv4Addr {
     //NetID-IP in Bit
     let netid: u32 = u32::from(ip) & subnet_bit;
 
@@ -62,7 +67,7 @@ fn find_netid(ip: Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
     netid_ip
 }
 
-fn draw_table(ip: &Ipv4Addr, netid: &Ipv4Addr, broadcast: &Ipv4Addr, subnetmask: &Ipv4Addr) {
+fn draw_table(ip: Ipv4Addr, netid: Ipv4Addr, broadcast: Ipv4Addr, subnetmask: Ipv4Addr) {
     let mut table: Table = Table::new();
     table.set_header(vec!["Data", "Values"]);
     table.add_row_if(|_, _| ip.is_private(), vec!["Private Address", &ip.is_private().to_string()]);
@@ -74,4 +79,55 @@ fn draw_table(ip: &Ipv4Addr, netid: &Ipv4Addr, broadcast: &Ipv4Addr, subnetmask:
     table.add_row(vec!["Subnetmask", &subnetmask.to_string()]);
 
     println!("{}", table);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const IP: Ipv4Addr = Ipv4Addr::new(192, 168, 168, 15);
+
+    #[test]
+    fn calculate_netid() {
+
+        // 32 Prefix
+        assert_eq!(            
+            find_netid(IP, mask_in_bit(32)),
+            Ipv4Addr::new(192, 168, 168, 15)
+        );
+
+        // 0 Prefix
+        assert_eq!(            
+            find_netid(IP, mask_in_bit(0)),
+            Ipv4Addr::new(0, 0, 0, 0)
+        );
+
+        // 24 Prefix
+        assert_eq!(
+            find_netid(IP, mask_in_bit(24)),
+            Ipv4Addr::new(192, 168, 168, 0)
+        )
+    }
+
+    #[test]
+    fn calculate_broadcast() {
+
+        // 32 Prefix
+        assert_eq!(
+            find_broadcast(IP, mask_in_bit(32)),
+            Ipv4Addr::new(192, 168, 168, 15)
+        );
+
+        // 0 Prefix
+        assert_eq!(
+            find_broadcast(IP, mask_in_bit(0)),
+            Ipv4Addr::new(255, 255, 255, 255)
+        );
+
+        // 24 Prefix
+        assert_eq!(
+            find_broadcast(IP, mask_in_bit(24)),
+            Ipv4Addr::new(192, 168, 168, 255)
+        )
+    }
 }
