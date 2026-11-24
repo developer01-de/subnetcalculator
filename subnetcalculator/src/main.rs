@@ -1,6 +1,7 @@
 use std::net::Ipv4Addr;
 use clap::{Parser, value_parser};
 use comfy_table::Table;
+use serde::Serialize;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -13,10 +14,30 @@ struct Args {
     #[arg(short, long, value_parser = value_parser!(u32).range(0..=32),
     default_value_t = 24)]
     prefix: u32,
+
+    ///Export as JSON
+    #[arg(long, value_name = "JSON-File")]
+    json: Option<String>,
 }
+
+#[derive(Serialize)]
+struct Ipdata {
+    ip: Ipv4Addr,
+    subnetmask: Ipv4Addr,
+    netid: Ipv4Addr,
+    broadcast: Ipv4Addr,
+    multicast: bool,
+    linklocal: bool,
+    lback: bool,
+    documented: bool,
+    private: bool,
+}
+
 
 fn main() {
     let args = Args::parse();
+
+
     find_ip_data(args.ip, args.prefix);
 }
 
@@ -25,11 +46,24 @@ fn find_ip_data(ip: Ipv4Addr, prefix: u32) {
     //Subnetmask in bit
     let mask_in_bit: u32 = mask_in_bit(prefix);
 
+
     //Subnetmask as IP
     let subnetmask: Ipv4Addr = Ipv4Addr::from(mask_in_bit);
     
     let broadcast: Ipv4Addr = find_broadcast(ip, mask_in_bit);
     let netid: Ipv4Addr = find_netid(ip, mask_in_bit);
+
+    let data = Ipdata {
+        ip: ip,
+        subnetmask: subnetmask,
+        netid: netid,
+        broadcast: broadcast,
+        multicast: ip.is_multicast(),
+        linklocal: ip.is_link_local(),
+        lback: ip.is_loopback(),
+        documented: ip.is_documentation(),
+        private: ip.is_private(),
+    };
 
     draw_table(ip, netid, broadcast, subnetmask);
 }
@@ -70,16 +104,22 @@ fn find_netid(ip: Ipv4Addr, subnet_bit: u32) -> Ipv4Addr {
 fn draw_table(ip: Ipv4Addr, netid: Ipv4Addr, broadcast: Ipv4Addr, subnetmask: Ipv4Addr) {
     let mut table: Table = Table::new();
     table.set_header(vec!["Data", "Values"]);
+
+    // Types of IP-adresses
     table.add_row_if(|_, _| ip.is_private(), vec!["Private Address", &ip.is_private().to_string()]);
     table.add_row_if(|_, _| ip.is_multicast(), vec!["Multicast Address", &ip.is_multicast().to_string()]);
     table.add_row_if(|_, _| ip.is_link_local(), vec!["Link-Local Address", &ip.is_link_local().to_string()]);
     table.add_row_if(|_, _| ip.is_loopback(), vec!["Loop-Back Address", &ip.is_loopback().to_string()]);
+    table.add_row_if(|_,_| ip.is_documentation(), vec!["Using the IP for:", "Documentations and Examples"] );
+
+    // Calculations
     table.add_row(vec!["NetID", &netid.to_string()]);
     table.add_row(vec!["Broadcast", &broadcast.to_string()]);
     table.add_row(vec!["Subnetmask", &subnetmask.to_string()]);
 
     println!("{}", table);
 }
+
 
 #[cfg(test)]
 mod tests {
