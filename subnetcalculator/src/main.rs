@@ -1,7 +1,8 @@
-use std::net::Ipv4Addr;
 use clap::{Parser, value_parser};
 use comfy_table::Table;
 use serde::Serialize;
+use std::fs::File;
+use std::net::Ipv4Addr;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -16,7 +17,7 @@ struct Args {
     prefix: u32,
 
     ///Export as JSON
-    #[arg(long, value_name = "JSON-File")]
+    #[arg(long, value_name = "JSON-File", value_parser = value_parser!(String))]
     json: Option<String>,
 }
 
@@ -33,48 +34,47 @@ struct Ipdata {
     private: bool,
 }
 
-
 fn main() {
     let args = Args::parse();
 
+    let data: Ipdata = find_ip_data(args.ip, args.prefix);
 
-    find_ip_data(args.ip, args.prefix);
+    match args.json {
+        Some(filename) => export_json(data, filename),
+        None => draw_table(data),
+    }
 }
 
-fn find_ip_data(ip: Ipv4Addr, prefix: u32) {
-
+fn find_ip_data(ipaddress: Ipv4Addr, prefix: u32) -> Ipdata {
     //Subnetmask in bit
     let mask_in_bit: u32 = mask_in_bit(prefix);
 
-
     //Subnetmask as IP
-    let subnetmask: Ipv4Addr = Ipv4Addr::from(mask_in_bit);
-    
-    let broadcast: Ipv4Addr = find_broadcast(ip, mask_in_bit);
-    let netid: Ipv4Addr = find_netid(ip, mask_in_bit);
+    let sm: Ipv4Addr = Ipv4Addr::from(mask_in_bit);
 
-    let data = Ipdata {
-        ip: ip,
-        subnetmask: subnetmask,
-        netid: netid,
-        broadcast: broadcast,
-        multicast: ip.is_multicast(),
-        linklocal: ip.is_link_local(),
-        lback: ip.is_loopback(),
-        documented: ip.is_documentation(),
-        private: ip.is_private(),
-    };
+    let bc: Ipv4Addr = find_broadcast(ipaddress, mask_in_bit);
+    let ni: Ipv4Addr = find_netid(ipaddress, mask_in_bit);
 
-    draw_table(ip, netid, broadcast, subnetmask);
+    Ipdata {
+        ip: ipaddress,
+        subnetmask: sm,
+        netid: ni,
+        broadcast: bc,
+        multicast: ipaddress.is_multicast(),
+        linklocal: ipaddress.is_link_local(),
+        lback: ipaddress.is_loopback(),
+        documented: ipaddress.is_documentation(),
+        private: ipaddress.is_private(),
+    }
 }
 
 fn mask_in_bit(prefix: u32) -> u32 {
-    //Constant Values for the basic numbers
+    //Constant values for the basic numbers
     const MAX_PREFIX: u32 = 32;
     let custom_hostbits: u32 = MAX_PREFIX - prefix;
-        
+
     //Subnetmask in bit
-    let mask_in_bit: u32 = if custom_hostbits == MAX_PREFIX { 
+    let mask_in_bit: u32 = if custom_hostbits == MAX_PREFIX {
         0
     } else {
         u32::MAX << custom_hostbits
@@ -89,11 +89,12 @@ fn find_broadcast(ip: Ipv4Addr, subnet_bit: u32) -> Ipv4Addr {
 
     //Broadcast as IP
     let broadcast_ip: Ipv4Addr = Ipv4Addr::from(broadcast_in_bit);
-    broadcast_ip 
+    broadcast_ip
 }
 
 fn find_netid(ip: Ipv4Addr, subnet_bit: u32) -> Ipv4Addr {
-    //NetID-IP in Bit
+    //Calculate the netid
+    //NetID-IP in bit
     let netid: u32 = u32::from(ip) & subnet_bit;
 
     //NetID-IP as IP
@@ -101,25 +102,50 @@ fn find_netid(ip: Ipv4Addr, subnet_bit: u32) -> Ipv4Addr {
     netid_ip
 }
 
-fn draw_table(ip: Ipv4Addr, netid: Ipv4Addr, broadcast: Ipv4Addr, subnetmask: Ipv4Addr) {
+fn draw_table(data: Ipdata) {
     let mut table: Table = Table::new();
     table.set_header(vec!["Data", "Values"]);
 
     // Types of IP-adresses
-    table.add_row_if(|_, _| ip.is_private(), vec!["Private Address", &ip.is_private().to_string()]);
-    table.add_row_if(|_, _| ip.is_multicast(), vec!["Multicast Address", &ip.is_multicast().to_string()]);
-    table.add_row_if(|_, _| ip.is_link_local(), vec!["Link-Local Address", &ip.is_link_local().to_string()]);
-    table.add_row_if(|_, _| ip.is_loopback(), vec!["Loop-Back Address", &ip.is_loopback().to_string()]);
-    table.add_row_if(|_,_| ip.is_documentation(), vec!["Using the IP for:", "Documentations and Examples"] );
+    table.add_row_if(
+        |_, _| data.ip.is_private(),
+        vec!["Private Address", &data.ip.is_private().to_string()],
+    );
+    table.add_row_if(
+        |_, _| data.ip.is_multicast(),
+        vec!["Multicast Address", &data.ip.is_multicast().to_string()],
+    );
+    table.add_row_if(
+        |_, _| data.ip.is_link_local(),
+        vec!["Link-Local Address", &data.ip.is_link_local().to_string()],
+    );
+    table.add_row_if(
+        |_, _| data.ip.is_loopback(),
+        vec!["Loop-Back Address", &data.ip.is_loopback().to_string()],
+    );
+    table.add_row_if(
+        |_, _| data.ip.is_documentation(),
+        vec!["Using the IP for:", "Documentations and Examples"],
+    );
 
     // Calculations
-    table.add_row(vec!["NetID", &netid.to_string()]);
-    table.add_row(vec!["Broadcast", &broadcast.to_string()]);
-    table.add_row(vec!["Subnetmask", &subnetmask.to_string()]);
+    table.add_row(vec!["NetID", &data.netid.to_string()]);
+    table.add_row(vec!["Broadcast", &data.broadcast.to_string()]);
+    table.add_row(vec!["Subnetmask", &data.subnetmask.to_string()]);
 
     println!("{}", table);
 }
 
+fn export_json(data: Ipdata, file: String) {
+    match File::create(format!("/home/user/{file}.json")) {
+        Ok(file) => {
+            if let Err(err) = serde_json::to_writer_pretty(file, &data) {
+                eprintln!("{}", err)
+            }
+        }
+        Err(err) => eprintln!("{}", err),
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -129,20 +155,16 @@ mod tests {
 
     #[test]
     fn calculate_netid() {
-
-        // 32 Prefix
-        assert_eq!(            
+        // 32 prefix
+        assert_eq!(
             find_netid(IP, mask_in_bit(32)),
             Ipv4Addr::new(192, 168, 168, 15)
         );
 
-        // 0 Prefix
-        assert_eq!(            
-            find_netid(IP, mask_in_bit(0)),
-            Ipv4Addr::new(0, 0, 0, 0)
-        );
+        // 0 prefix
+        assert_eq!(find_netid(IP, mask_in_bit(0)), Ipv4Addr::new(0, 0, 0, 0));
 
-        // 24 Prefix
+        // 24 prefix
         assert_eq!(
             find_netid(IP, mask_in_bit(24)),
             Ipv4Addr::new(192, 168, 168, 0)
@@ -151,20 +173,19 @@ mod tests {
 
     #[test]
     fn calculate_broadcast() {
-
-        // 32 Prefix
+        // 32 prefix
         assert_eq!(
             find_broadcast(IP, mask_in_bit(32)),
             Ipv4Addr::new(192, 168, 168, 15)
         );
 
-        // 0 Prefix
+        // 0 prefix
         assert_eq!(
             find_broadcast(IP, mask_in_bit(0)),
             Ipv4Addr::new(255, 255, 255, 255)
         );
 
-        // 24 Prefix
+        // 24 prefix
         assert_eq!(
             find_broadcast(IP, mask_in_bit(24)),
             Ipv4Addr::new(192, 168, 168, 255)
