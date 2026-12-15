@@ -3,6 +3,9 @@ use comfy_table::Table;
 use serde::Serialize;
 use std::fs::File;
 use std::net::Ipv4Addr;
+use xml::common::XmlVersion;
+use xml::reader::XmlEvent as ReaderEvent;
+use xml::writer::{EmitterConfig, EventWriter};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -19,9 +22,13 @@ struct Args {
     ///Export as JSON
     #[arg(long, value_name = "JSON-File", value_parser = value_parser!(String))]
     json: Option<String>,
+
+    ///Export as XML
+    #[arg(long, value_name = "XML-File", value_parser = value_parser!(String))]
+    xml: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone, Copy)]
 struct Ipdata {
     ip: Ipv4Addr,
     subnetmask: Ipv4Addr,
@@ -41,6 +48,11 @@ fn main() {
 
     match args.json {
         Some(filename) => export_json(data, filename),
+        None => draw_table(data),
+    }
+
+    match args.xml {
+        Some(filename) => export_xml(data, filename),
         None => draw_table(data),
     }
 }
@@ -144,6 +156,54 @@ fn export_json(data: Ipdata, file: String) {
             }
         }
         Err(err) => eprintln!("{}", err),
+    }
+}
+
+fn export_xml(data: Ipdata, file: String) {
+    let xml_string = match serde_xml_rs::to_string(&data) {
+        Ok(string) => string,
+        Err(err) => {
+            eprintln!("Error in serialization to xml: {}", err);
+            return;
+        }
+    };
+
+    let file = match File::create(format!("/home/user/{file}.xml")) {
+        Ok(file) => file,
+        Err(err) => {
+            eprintln!("Error by creating file: {}", err);
+            return;
+        }
+    };
+
+    let config = EmitterConfig::new()
+        .perform_indent(true)
+        .indent_string("  "); //2 Spaces per level
+
+    let mut writer = config.create_writer(file);
+
+    let mut reader = xml::reader::EventReader::new(xml_string.as_bytes());
+    loop {
+        match reader.next() {
+            Ok(event) => {
+                let is_end = matches!(event, xml::reader::XmlEvent::EndDocument);
+                if let Some(writer_event) = event.as_writer_event()
+                    && let Err(err) = writer.write(writer_event)
+                {
+                    eprintln!("Error writing XML: {}", err);
+                    break;
+                }
+
+                if is_end {
+                    break;
+                }
+            }
+
+            Err(err) => {
+                eprintln!("Error parsing XML: {}", err);
+                break;
+            }
+        }
     }
 }
 
