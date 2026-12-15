@@ -3,9 +3,7 @@ use comfy_table::Table;
 use serde::Serialize;
 use std::fs::File;
 use std::net::Ipv4Addr;
-use xml::common::XmlVersion;
-use xml::reader::XmlEvent as ReaderEvent;
-use xml::writer::{EmitterConfig, EventWriter};
+use xml::writer::EmitterConfig;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
