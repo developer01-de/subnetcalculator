@@ -46,13 +46,15 @@ fn main() {
 
     match args.json {
         Some(filename) => export_json(data, filename),
-        None => draw_table(data),
+        None => {},
     }
 
     match args.xml {
         Some(filename) => export_xml(data, filename),
-        None => draw_table(data),
+        None => {},
     }
+
+    draw_table(data);
 }
 
 fn find_ip_data(ipaddress: Ipv4Addr, prefix: u32) -> Ipdata {
@@ -118,23 +120,23 @@ fn draw_table(data: Ipdata) {
 
     // Types of IP-adresses
     table.add_row_if(
-        |_, _| data.ip.is_private(),
-        vec!["Private Address", &data.ip.is_private().to_string()],
+        |_, _| data.private,
+        vec!["Private Address", &data.private.to_string()],
     );
     table.add_row_if(
-        |_, _| data.ip.is_multicast(),
-        vec!["Multicast Address", &data.ip.is_multicast().to_string()],
+        |_, _| data.multicast,
+        vec!["Multicast Address", &data.multicast.to_string()],
     );
     table.add_row_if(
-        |_, _| data.ip.is_link_local(),
-        vec!["Link-Local Address", &data.ip.is_link_local().to_string()],
+        |_, _| data.linklocal,
+        vec!["Link-Local Address", &data.linklocal.to_string()],
     );
     table.add_row_if(
-        |_, _| data.ip.is_loopback(),
-        vec!["Loop-Back Address", &data.ip.is_loopback().to_string()],
+        |_, _| data.lback,
+        vec!["Loop-Back Address", &data.lback.to_string()],
     );
     table.add_row_if(
-        |_, _| data.ip.is_documentation(),
+        |_, _| data.documented,
         vec!["Using the IP for:", "Documentations and Examples"],
     );
 
