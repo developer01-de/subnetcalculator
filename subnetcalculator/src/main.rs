@@ -47,7 +47,7 @@ fn find_ip_data(ip: &Ipv4Addr, prefix: &u32) {
 fn find_broadcast(ip: &Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
     //Try to catch special-IPs
     if ip.is_broadcast() || ip.is_unspecified() {
-        return *ip;
+        *ip
     } 
     //Calculate the broadcast
     else {
@@ -56,7 +56,7 @@ fn find_broadcast(ip: &Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
 
         //Broadcast as IP
         let broadcast_ip: Ipv4Addr = Ipv4Addr::from(broadcast_in_bit);
-        return broadcast_ip; 
+        broadcast_ip 
     }
 }
 
@@ -66,5 +66,5 @@ fn find_netid(ip: &Ipv4Addr, subnet_bit: &u32) -> Ipv4Addr {
 
     //NetID-IP as IP
     let netid_ip: Ipv4Addr = Ipv4Addr::from(netid);
-    return netid_ip;
+    netid_ip
 }
